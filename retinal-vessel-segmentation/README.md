@@ -73,8 +73,11 @@ Sve naredbe pokreću se iz mape `retinal-vessel-segmentation/`, nakon `prepare_d
 | E3 | `configs/e3_resnet34.yaml` | koder ResNet-34 predtreniran na ImageNetu, na najboljoj predobradi iz E2 |
 
 ```bash
-# E1 i tri varijante E2 odjednom (treniranje, vrednovanje, usporedna tablica)
-bash run_e1_e2.sh
+# svih pet eksperimenata (treniranje, vrednovanje, usporedna tablica)
+bash run_experiments.sh
+
+# samo neki
+bash run_experiments.sh e3_resnet34
 
 # pojedinačno treniranje (model s najboljim validacijskim Diceom: results/runs/<eksperiment>/best.pt)
 python src/train.py --config configs/e3_resnet34.yaml
