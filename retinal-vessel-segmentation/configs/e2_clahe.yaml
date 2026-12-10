@@ -1,0 +1,4 @@
+# E2b: osnovni U-Net, zeleni kanal + CLAHE
+name: e2_clahe
+data:
+  preprocessing: clahe

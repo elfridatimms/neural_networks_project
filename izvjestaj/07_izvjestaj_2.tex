@@ -1,0 +1,304 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic] % Times + hrvatski znakovi (XeLaTeX/tectonic)
+\else
+  \usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage{newtxtext} % pdfLaTeX (npr. Overleaf)
+\fi
+\usepackage[croatian]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../retinal-vessel-segmentation/results/figures/}}
+
+\begin{document}
+
+\title{Segmentacija krvnih žila primjenom konvolucijskih neuronskih mreža\\
+\large Izvještaj 2: analiza podataka, pregled literature i prvi eksperimenti}
+
+\author{\IEEEauthorblockN{Tim 07: Erna Topalović, Lucija Bralić, Maja Ivandić, Sandro Kreštić}
+\IEEEauthorblockA{Fakultet elektrotehnike i računarstva, Sveučilište u Zagrebu\\
+Neuronske mreže, ak. god. 2026./2027.}}
+
+\maketitle
+
+\begin{abstract}
+Cilj projekta je automatska segmentacija krvnih žila na medicinskim slikama pomoću konvolucijskih neuronskih mreža te ispitivanje utjecaja predobrade slike i arhitekture modela. Početno se usredotočujemo na fotografije očne pozadine. U ovoj fazi detaljno smo analizirali skupove FIVES (800 slika, $2048\times2048$) i CHASE\_DB1 (28 slika, $999\times960$). Analiza je otkrila nekoliko problema važnih za daljnji rad: dvije FIVES slike imaju potpuno prazne maske, na slikama loše kvalitete anotirane su samo vidljive žile, a 22 para slika prikazuju isto oko (gotovo identične maske), od čega pet parova prelazi službenu FIVES podjelu na skup za treniranje i testiranje. Takve slike grupirali smo pri podjeli kako ne bi došlo do curenja podataka. Pokazali smo i da zeleni kanal ima daleko najveći kontrast žila, da piksele žila čini samo oko 10\,\% vidnog polja te da je relativna širina žila jednaka u oba skupa, iako se rezolucije razlikuju 2,2 puta. U prvim eksperimentima osnovni U-Net na RGB slikama postiže Dice 0,881 na validacijskom skupu, a predobrada (zeleni kanal, CLAHE, CLAHE + gamma) podiže ga na oko 0,890, pri čemu se tri varijante predobrade međusobno ne razlikuju značajno. U-Net s predtreniranim koderom ResNet-34 postiže Dice 0,910. Kvaliteta slike utječe na rezultat znatno više nego kategorija bolesti.
+\end{abstract}
+
+\section{Uvod}
+Krvne žile mrežnice jedine su krvne žile koje se mogu neinvazivno promatrati, a promjene u njihovu obliku, širini i grananju povezane su s dijabetičkom retinopatijom, glaukomom, hipertenzijom i drugim bolestima~\cite{fraz2012survey}. Ručno označavanje žila na jednoj slici visoke rezolucije traje satima, pa je automatska segmentacija korisna kao prvi korak računalno potpomognute dijagnostike.
+
+Segmentacija je ovdje binarna klasifikacija svakog piksela (žila ili pozadina). Zadatak je težak jer su žile tanke (često samo nekoliko piksela), slabog kontrasta, a slike se razlikuju po osvjetljenju, oštrini i patološkim promjenama koje mogu izgledati slično žilama.
+
+Početno se usredotočujemo na fotografije očne pozadine, za koje postoje veliki javni skupovi s pikselnim anotacijama. Ako se pokaže da je taj zadatak nedovoljno zahtjevan, razmotrit ćemo proširenje na krvne žile iz drugih dijelova tijela. Kroz projekt planiramo tri eksperimentalne cjeline: (1) osnovni U-Net~\cite{ronneberger2015} na izvornim RGB slikama, (2) usporedbu predobrade (zeleni kanal, CLAHE, CLAHE + gamma korekcija) i (3) U-Net s predtreniranim koderom ResNet-34~\cite{he2016}. Ovaj izvještaj obuhvaća pregled literature (odjeljak~\ref{sec:lit}) i analizu podataka (odjeljak~\ref{sec:data}), a zatim opisuje provedene eksperimente i prve rezultate (odjeljak~\ref{sec:exp}).
+
+\input{literatura.tex}
+
+\section{Analiza podataka}
+\label{sec:data}
+Sva analiza provedena je u Pythonu (NumPy, scikit-image, pandas). Kod je u bilježnici \texttt{01\_analiza\_podataka.ipynb} i modulima \texttt{prepare\_data.py} i \texttt{data\_analysis.py}. Sve brojke u ovom poglavlju dobivene su tim kodom.
+
+\subsection{Namjena, izvor i veličina skupova}
+\textbf{FIVES}~\cite{jin2022fives} sadrži 800 fotografija očne pozadine iz Second Affiliated Hospital of Zhejiang University (2016.--2021.), u formatu PNG $2048\times2048$ (RGB). U skupu je po 200 slika za svaku od četiri kategorije: normalno (N), senilna makularna degeneracija (AMD, A), dijabetička retinopatija (DR, D) i glaukom (G). Uz svaku sliku dana je binarna maska žila te tri binarne oznake kvalitete: problem s osvjetljenjem/bojom (IC), zamućenje (Blur) i nizak kontrast (LC). Autori nude podjelu 600/200 (train/test).
+
+\textbf{CHASE\_DB1}~\cite{fraz2012ens} sadrži 28 slika ($999\times960$) oba oka 14 djece iz britanske studije CHASE, s maskama dvaju neovisnih anotatora. Kao referencu koristimo prvog anotatora, kao i literatura. Preuzeli smo verziju s HuggingFacea (\texttt{MedOtter/CHASE\_DB1}).
+
+\textbf{Ulazi i oznake.} Ulaz je RGB slika, a oznaka binarna maska iste veličine (provjereno za sve slike; sve maske imaju točno dvije vrijednosti, 0 i 255). Deset FIVES maski spremljeno je kao RGBA umjesto RGB. Provjerili smo da je sadržaj isti u R, G i B kanalu, pa uvijek čitamo prvi kanal.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_examples.png}
+\caption{Primjeri slika (gore) i referentnih maski (dolje) za svaku kategoriju FIVES-a i za CHASE\_DB1. Kod glaukoma se u pozadini vide žile žilnice (koroide) koje nisu označene. U gornjem lijevom kutu FIVES slika vidi se sitan tekst.}
+\label{fig:examples}
+\end{figure*}
+
+\subsection{Podjela na skupove za treniranje, validaciju i testiranje}
+\label{sec:split}
+Prema projektnom planu oba skupa spajamo i dijelimo na približno 70/15/15\,\%. Podjela je \textbf{stratificirana} po paru (skup, kategorija bolesti), tako da su oba izvora i sve bolesti jednako zastupljeni u svakom podskupu. Provodi se po \textbf{grupama}, a ne po pojedinim slikama:
+\begin{itemize}
+\item u CHASE\_DB1 grupa je dijete (oba oka zajedno), pa dobivamo 20/4/4 slike;
+\item u FIVES-u nema identifikatora pacijenta, pa grupe gradimo iz sličnosti maski (odjeljak~\ref{sec:dups}).
+\end{itemize}
+Dvije slike s praznom maskom izbacili smo (odjeljak~\ref{sec:problems}). Konačna podjela ima \textbf{579 / 122 / 125} slika (tablica~\ref{tab:split}). Podjelu radimo na razini cijelih slika, prije izrezivanja patcheva, i spremamo je u \texttt{split.csv} (sjeme 42), tako da svi eksperimenti koriste istu podjelu. Prosječan udio žila u FOV-u gotovo je jednak u sva tri podskupa (9,6\,\%, 9,3\,\%, 9,5\,\%).
+
+\begin{table}[t]
+\centering
+\caption{Konačna podjela podataka (broj slika)}
+\label{tab:split}
+\begin{tabular}{llrrrr}
+\toprule
+Skup & Kategorija & train & val & test & ukupno\\
+\midrule
+FIVES & normalno & 140 & 30 & 30 & 200\\
+FIVES & AMD & 139 & 29 & 32 & 200\\
+FIVES & DR & 140 & 30 & 30 & 200\\
+FIVES & glaukom & 140 & 29 & 29 & 198\\
+CHASE\_DB1 & normalno & 20 & 4 & 4 & 28\\
+\midrule
+\multicolumn{2}{l}{Ukupno} & 579 & 122 & 125 & 826\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Osnovna statistika}
+Za svaku sliku izračunali smo niz značajki (tablica~\ref{tab:stats}). \emph{Vidno polje} (FOV) je kružno područje fotografije, dobiveno pragom ($>4$) na najsvjetlijem kanalu, uz zadržavanje najveće komponente. \emph{Širinu žile} računamo na skeletu maske kao dvostruku udaljenost do ruba maske. \emph{Lokalni kontrast} je Weberov kontrast u zelenom kanalu između piksela žile i prstena pozadine širine 1\,\% promjera FOV-a oko žila: $C=(\bar{I}_{\text{okolina}}-\bar{I}_{\text{žila}})/\bar{I}_{\text{okolina}}$. \emph{Oštrinu} mjerimo kao varijancu Laplaceova operatora na zelenom kanalu smanjenom na $1024\times1024$.
+
+\begin{table*}[t]
+\centering
+\caption{Statistike po slici: prosjek (medijan) [min, max]}
+\label{tab:stats}
+\begin{tabular}{lcc}
+\toprule
+Značajka & FIVES ($n=798$) & CHASE\_DB1 ($n=28$)\\
+\midrule
+Udio žila u FOV [\%] & 9,6 (10,2) [0,9; 14,5] & 10,0 (10,4) [7,2; 12,2]\\
+Promjer FOV [px] & 2033 & 921\\
+Sr. širina žile [px] & 13,2 (13,3) [8,5; 19,8] & 6,1 (6,0) [4,9; 7,3]\\
+Sr. širina / promjer FOV [\textperthousand] & 6,5 & 6,6\\
+Udio tankih žila [\%] & 28,4 (28,1) [7,7; 52,8] & 30,2 (30,5) [13,2; 44,5]\\
+Lokalni kontrast (G) & 0,12 (0,12) [$-$0,07; 0,28] & 0,14 (0,14) [0,05; 0,18]\\
+Oštrina & 13,6 (12,6) [1,1; 40,3] & 11,7 (11,2) [7,8; 17,6]\\
+Br. povezanih komponenti & 4,6 (4) [1; 41] & 2,9 (2) [1; 11]\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Glavna opažanja:
+\begin{itemize}
+\item \textbf{Neuravnoteženost klasa.} Žile čine prosječno 9,6\,\% piksela unutar FOV-a, odnosno omjer pozadine i žila na cijeloj slici iznosi oko 12,6\,:\,1. Model koji sve proglasi pozadinom imao bi točnost oko 92\,\%, pa točnost nije prikladna metrika. Koristimo Dice i PR-AUC, a za gubitak kombinaciju BCE i Dice~\cite{milletari2016}.
+\item \textbf{Rezolucija.} U pikselima su FIVES žile dvostruko šire (13,2 naspram 6,1~px), ali je relativno prema promjeru FOV-a širina gotovo jednaka (6,5 naspram 6,6\,\textperthousand). Razlika je, dakle, samo u rezoluciji slike. Zato ćemo CHASE slike prije treniranja skalirati tako da FOV ima isti promjer kao u FIVES-u (faktor $\approx2{,}2$). Inače bi patch $768\times768$ obuhvaćao vrlo različit dio mrežnice.
+\item \textbf{Tanke žile.} Kao tanke definiramo točke skeleta širine manje od 4\,\textperthousand\ promjera FOV-a ($\approx$8~px na FIVES-u, $\approx$3,7~px na CHASE-u). Takvih je oko 28--30\,\% ukupne duljine žila (slika~\ref{fig:width}). Tanke žile zauzimaju malo piksela, pa ih Dice slabo "kažnjava", iako su klinički važne. Zato ćemo ih posebno analizirati u rezultatima.
+\item \textbf{Povezanost.} Maske su uglavnom povezane: medijan je 4 komponente, a udio piksela u komponentama manjim od 50~px zanemariv je ($<0{,}001$\,\%). Prekidi u predviđenim maskama bit će, dakle, pogreška modela, a ne svojstvo anotacija.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_width_hist.png}
+\caption{Raspodjela širina žila (točke skeleta) relativno prema promjeru FOV-a. Isprekidana linija je prag za tanke žile.}
+\label{fig:width}
+\end{figure}
+
+\subsection{Raspodjela kategorija i kvalitete}
+Kategorije u FIVES-u potpuno su uravnotežene (po 200), ali kvaliteta slika među njima nije (slika~\ref{fig:dist}, desno). Bar jedan problem kvalitete ima 25,8\,\% FIVES slika. Kod glaukoma 46\,\% slika ima problem s osvjetljenjem, 29\,\% zamućenje, a 16\,\% nizak kontrast. Kod normalnih slika zamućenje se gotovo ne pojavljuje (1,5\,\%). \emph{Bolest i kvaliteta slike su, dakle, povezane}: lošiji rezultat na glaukomu ne mora značiti da je bolest sama po sebi teža za segmentaciju, nego može biti posljedica lošijih slika. To ćemo uzeti u obzir pri analizi pogrešaka (rezultate ćemo prikazati i po kategoriji i po kvaliteti).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_distribution.png}
+\caption{Lijevo: broj slika po izvoru, kategoriji i podskupu. Desno: udio FIVES slika s problemom kvalitete po kategoriji.}
+\label{fig:dist}
+\end{figure}
+
+Udio žila po kategorijama (slika~\ref{fig:vessel}) najveći je kod normalnih slika (11,3\,\%), a najmanji i najraspršeniji kod glaukoma (8,5\,\%). Djelomično je to stvarni učinak bolesti (stanjivanje žila), a djelomično posljedica anotacija na lošim slikama (sljedeći odjeljak).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_vessel_stats.png}
+\caption{Udio piksela žila u FOV-u, udio tankih žila i lokalni kontrast žila po kategoriji.}
+\label{fig:vessel}
+\end{figure*}
+
+\subsection{Kanali boje i predobrada}
+Lokalni kontrast žila izračunali smo zasebno za R, G i B kanal na 80 slučajno odabranih slika iz skupa za treniranje (slika~\ref{fig:channel}). Zeleni kanal ima medijan kontrasta 0,12, plavi 0,04, a crveni samo 0,01: crveni kanal je često zasićen, a plavi taman i šumovit. To je u skladu s literaturom~\cite{fraz2012survey} i motivira eksperiment~2. Slika~\ref{fig:prep} prikazuje varijante predobrade koje ćemo usporediti. CLAHE~\cite{zuiderveld1994} vidljivo pojačava tanke žile, ali i šum pozadine. Hoće li to pomoći ili odmoći mreži, provjerit ćemo eksperimentom.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\columnwidth]{fig_channel_contrast.png}
+\caption{Lokalni (Weberov) kontrast žila u R, G i B kanalu (80 slika iz skupa za treniranje).}
+\label{fig:channel}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_preprocessing.png}
+\caption{Varijante predobrade iz eksperimenta 2 na slici FIVES train 455\_N (gore) i uvećani isječak s tankim žilama (dolje).}
+\label{fig:prep}
+\end{figure}
+
+\subsection{Odnosi između značajki}
+Slika~\ref{fig:corr} prikazuje Spearmanovu korelaciju značajki na FIVES-u. Najvažniji odnosi:
+\begin{itemize}
+\item oznaka \emph{Blur ok} pozitivno korelira s udjelom žila ($\rho=0{,}55$) i lokalnim kontrastom ($\rho=0{,}44$). Na zamućenim slikama medijan udjela piksela označenih kao žila iznosi samo 6,1\,\%, naspram 10,6\,\% na oštrim;
+\item naša mjera oštrine (varijanca Laplacea) gotovo je jednaka srednjoj svjetlini zelenog kanala ($\rho=0{,}89$), pa ne mjeri pouzdano zamućenje. Za kvalitetu ćemo zato koristiti oznake iz FIVES-a;
+\item udio tankih žila i srednja širina snažno su negativno povezani ($\rho=-0{,}83$), što je očekivano i potvrđuje da je mjera širine smislena.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_correlation.png}
+\caption{Spearmanova korelacija značajki slika i oznaka kvalitete (FIVES).}
+\label{fig:corr}
+\end{figure}
+
+\subsection{Potencijalni problemi u podacima}
+\label{sec:problems}
+\textbf{Prazne maske.} Slike FIVES train 447\_G i 448\_G gotovo su potpuno crne, a njihove maske ne sadrže nijedan piksel žile. Takva oznaka bila bi za model pogrešna (žile postoje, samo nisu vidljive), pa smo te dvije slike izbacili.
+
+\textbf{Djelomične anotacije.} Najmanji udio žila (0,9--2,5\,\%) imaju mutne i tamne slike, uglavnom glaukom (npr. train 316\_G, test 122\_G). Na njima su označene samo dobro vidljive veće žile. Ako model na takvoj slici pronađe žilu koju anotator nije označio, to će se računati kao lažno pozitivno. Te slike zadržavamo jer predstavljaju stvarne uvjete snimanja, ali ćemo pri evaluaciji posebno prikazati rezultate na slikama loše kvalitete.
+
+\textbf{Neoznačene žile žilnice.} Kod dijela slika glaukoma (tzv. tigroidna očna pozadina, slika~\ref{fig:examples}) vide se krupne žile žilnice koje nisu dio maske. Očekujemo da će ih model ponekad zamijeniti za žile mrežnice.
+
+\textbf{Tekst u kutu.} Na 71,7\,\% FIVES slika u gornjem lijevom kutu, izvan FOV-a, nalazi se sitan znak (slika~\ref{fig:examples}). Budući da nije povezan s kategorijom ni maskom, ne očekujemo da će ga model koristiti kao prečac, ali ga pri evaluaciji isključujemo jer metrike računamo samo unutar FOV-a.
+
+\textbf{Stršeće vrijednosti i nedostajući podaci.} Nema nedostajućih slika ni maski. Datoteka \texttt{Thumbs.db} u mapi FIVES train jedini je višak i ignoriramo je. Stršeće vrijednosti su gore opisane slike s malim udjelom žila i negativnim kontrastom (jako tamne slike), koje zadržavamo.
+
+\subsection{Duplikati i curenje podataka}
+\label{sec:dups}
+FIVES ne navodi identifikator pacijenta, pa ne znamo potječu li dvije slike od istog oka. Takve smo slike pokušali pronaći usporedbom smanjenih maski ($64\times64$) za svaki par od 826 slika, mjereći IoU. Za nesrodne mrežnice IoU je nizak: medijan 0,20, a 99,99. percentil 0,36. Pronašli smo \textbf{22 para s IoU $>0{,}5$} (slika~\ref{fig:dups}):
+\begin{itemize}
+\item 8 parova s IoU $>0{,}9$ praktički su ista snimka istog oka (npr. test 022\_A i 023\_A imaju identične maske);
+\item 7 parova (IoU $\approx0{,}65$--$0{,}69$) prikazuje isto oko s \emph{različitim dijagnozama}: jedna slika označena je kao normalna, a druga kao glaukom;
+\item \textbf{5 parova prelazi službenu FIVES podjelu} na train i test (npr. train 174\_D i test 054\_D, IoU 0,998). To je curenje podataka u službenoj podjeli koje bi napuhalo rezultate na testnom skupu.
+\end{itemize}
+Sve takve slike spojili smo u iste grupe (\emph{union-find}), pa pri podjeli uvijek završe u istom podskupu. Nakon podjele nijedan par nije razdvojen. Napominjemo da ovom metodom ne možemo pronaći lijevo i desno oko istog pacijenta, pa određeno curenje na razini pacijenta i dalje može postojati.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_duplicates.png}
+\caption{Primjeri parova istog oka u FIVES-u. Gore: identična snimka; sredina: par koji prelazi službeni train/test; dolje: isto oko s oznakama ``normalno'' i ``glaukom''.}
+\label{fig:dups}
+\end{figure}
+
+\subsection{Patchevi}
+Ako sliku $2048\times2048$ podijelimo na patcheve $768\times768$ bez preklapanja (3192 patcha), samo 0,7\,\% patcheva ne sadrži nijednu žilu, a 2,4\,\% ih ima manje od 1\,\% žila. Uzorkovanje patcheva zato neće proizvesti mnogo ``praznih'' primjera. Tri patcha po osi bez preklapanja ne pokrivaju cijelu sliku ($3\cdot768>2048$), pa ćemo za treniranje koristiti nasumične izreze, a za rekonstrukciju klizni prozor s preklapanjem.
+
+\subsection{``Laki'' i ``teški'' primjeri}
+Primjere smo rangirali po lokalnom kontrastu, oštrini i udjelu tankih žila (slika~\ref{fig:easyhard}). Lakima očekujemo oštre slike dobre kvalitete s jasnim kontrastom, uglavnom iz kategorije normalno. Teškima smatramo tamne i mutne slike (gotovo isključivo glaukom), na kojima je kontrast žila blizu nule i anotacija djelomična. Na njima očekujemo i najveće neslaganje modela s maskom. Dodatno, teškima smatramo slike s patologijama koje nalikuju žilama (krvarenja kod DR-a, žile žilnice kod glaukoma) i područje optičkog diska, gdje se žile gusto preklapaju.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_easy_hard.png}
+\caption{Primjeri koje smatramo ``lakima'' (lijevo) i ``teškima'' (desno), uz lokalni kontrast u zelenom kanalu.}
+\label{fig:easyhard}
+\end{figure}
+
+\section{Eksperimenti}
+\label{sec:exp}
+Proveli smo sva tri eksperimenta iz projektnog plana. Svi rezultati u ovom poglavlju odnose se na validacijski skup (122 slike). Testni skup nismo koristili i čuvamo ga za konačne rezultate.
+
+\subsection{Zajedničke postavke}
+\label{sec:setup}
+\textbf{Podaci.} Koristimo podjelu iz odjeljka~\ref{sec:split} (579/122/125 slika). CHASE slike skaliramo tako da promjer FOV-a bude 2033~px, kao u FIVES-u (bikubična interpolacija; maska se interpolira linearno i binarizira pragom 0,5). Vrijednosti piksela dijelimo s 255 i ne normaliziramo dodatno. U svakoj epohi iz svake slike uzimamo dva nasumična izreska $768\times768$, uz augmentaciju: vodoravno i okomito zrcaljenje, rotacije za višekratnike od $90^\circ$ te nasumičnu promjenu svjetline ($\pm0{,}1$) i kontrasta ($\pm10\,\%$).
+
+\textbf{Model.} Osnovni model je U-Net~\cite{ronneberger2015} s četiri razine smanjivanja rezolucije i 32, 64, 128, 256 i 512 kanala. Svaki blok čine dvije konvolucije $3\times3$ s normalizacijom po mini-grupama (BatchNorm) i aktivacijom ReLU, a rezolucija se u dekoderu povećava transponiranom konvolucijom. Za razliku od izvornog rada koristimo dopunu, pa je izlaz iste veličine kao ulaz. Model ima 7,76 milijuna parametara.
+
+\textbf{Treniranje.} Gubitak je $L = 0{,}5\,L_\mathrm{BCE} + 0{,}5\,(1-\mathrm{Dice})$, gdje se meki Dice~\cite{milletari2016} računa po izresku. Koristimo optimizator AdamW~\cite{loshchilov2019} (stopa učenja $10^{-3}$, propadanje težina $10^{-4}$) uz kosinusno smanjivanje stope učenja do nule, veličinu mini-grupe 4 i 20 epoha, što je oko 5780 koraka. Sjeme je 42. Svake četiri epohe model vrednujemo na 40 ravnomjerno odabranih validacijskih slika i zadržavamo težine s najvećim Diceom. Treniranje osnovnog U-Neta traje oko 2,5~h na prijenosnom računalu s čipom Apple M1~Pro.
+
+\textbf{Vrednovanje.} Cijelu sliku predviđamo kliznim prozorom $768\times768$ s korakom 512, vjerojatnosti u preklopljenim dijelovima uprosječujemo, a prag je 0,5. Metrike računamo za svaku sliku unutar FOV-a i zatim uprosječujemo po slikama. Uz Dice, preciznost, odziv, specifičnost i PR-AUC računamo i mjere na tankim žilama: svaki piksel referentne žile pridružujemo najbližoj točki skeleta i smatramo ga tankim ako je žila u toj točki uža od 4\,\textperthousand{} promjera FOV-a (odjeljak~\ref{sec:data}). Odziv na tankim žilama je udio tih piksela koje je model pronašao, a Dice na tankim žilama računamo u pojasu širine 3~px oko njih, bez piksela debelih žila.
+
+\subsection{E1: osnovni U-Net na RGB slikama}
+\textbf{Pitanje.} Koliko dobro osnovni U-Net segmentira žile bez ikakve predobrade i na kojim slikama griješi? Očekivali smo, prema analizi podataka, da će rezultat ovisiti o kvaliteti slike više nego o bolesti.
+
+\textbf{Postupak.} Postavke iz odjeljka~\ref{sec:setup}, ulaz su tri kanala RGB.
+
+\textbf{Rezultati.} Model postiže Dice 0,881 (tablica~\ref{tab:results}). Preciznost (0,911) veća je od odziva (0,861), a odziv na tankim žilama iznosi samo 0,638: model rijetko označi nešto što nije žila, ali propušta tanke žile. Očekivanje o kvaliteti se potvrdilo. Na slikama bez problema kvalitete Dice je 0,915, a na slikama s barem jednim problemom 0,798 (tablica~\ref{tab:groups}). Najteže su slike niskog kontrasta (0,689) i zamućene slike (0,731), na kojima pada ponajprije odziv (0,66 kod zamućenih). Razlike među kategorijama bolesti znatno su manje: normalno 0,900, AMD 0,886, DR 0,869, glaukom 0,867. Na CHASE\_DB1 Dice je 0,788, no u validacijskom skupu su samo četiri takve slike.
+
+\subsection{E2: utjecaj predobrade}
+\textbf{Pitanje.} Poboljšava li predobrada segmentaciju i pomaže li CLAHE mreži ili joj odmaže pojačavanjem šuma (odjeljak~\ref{sec:data})? Pretpostavili smo da će zeleni kanal biti bolji od RGB-a te da će CLAHE povećati odziv na tankim žilama uz nešto manju preciznost.
+
+\textbf{Postupak.} Tri modela s postavkama iz odjeljka~\ref{sec:setup}, koji se od E1 razlikuju samo po ulazu (jedan kanal): (a) zeleni kanal, (b) zeleni kanal i CLAHE~\cite{zuiderveld1994}, (c) kao (b) uz gamma korekciju $\gamma = 1{,}2$. CLAHE primjenjujemo na cijelu sliku prije izrezivanja, implementacijom iz biblioteke OpenCV, s prozorima veličine 64~px i ograničenjem histograma 0,01 (\texttt{clipLimit} 2,56). Parametri su isti kao na slici~\ref{fig:prep}, ali ona je izrađena bibliotekom scikit-image, čiji rezultat nije identičan.
+
+\textbf{Rezultati.} Sve tri varijante bolje su od RGB-a za oko 0,8 postotnih bodova Dicea, i to dosljedno na slikama dobre i loše kvalitete te na oba izvora (tablice~\ref{tab:results} i~\ref{tab:groups}). Međusobno se razlikuju za najviše 0,1 postotni bod, što s jednim sjemenom ne možemo razlikovati od slučajnih varijacija. Slično su zaključili Owler i Rockett~\cite{owler2021}. Predobrada ipak mijenja vrstu pogrešaka u smjeru koji smo pretpostavili: od zelenog kanala preko CLAHE-a do CLAHE-a s gamma korekcijom odziv raste (0,870, 0,875, 0,877), kao i odziv na tankim žilama (0,652, 0,666, 0,671), dok preciznost pada (0,918, 0,914, 0,911). Najveći dobitak u odnosu na RGB ostvaruje se na slikama loše kvalitete (s 0,798 na 0,816).
+
+\begin{table}[t]
+\centering
+\caption{Rezultati na validacijskom skupu (122 slike, prosjek po slikama)}
+\label{tab:results}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & & & & & \multicolumn{2}{c}{Tanke žile} \\
+\cmidrule(lr){6-7}
+Eksperiment & Dice & Prec. & Odziv & PR-AUC & Dice & Odziv \\
+\midrule
+E1: RGB & 0,881 & 0,911 & 0,861 & 0,938 & 0,711 & 0,638 \\
+E2a: zeleni kanal & 0,889 & 0,918 & 0,870 & 0,943 & 0,725 & 0,652 \\
+E2b: CLAHE & 0,890 & 0,914 & 0,875 & 0,944 & 0,734 & 0,666 \\
+E2c: CLAHE + gamma & 0,890 & 0,911 & 0,877 & 0,944 & 0,736 & 0,671 \\
+E3: ResNet-34 & \textbf{0,910} & \textbf{0,924} & \textbf{0,903} & \textbf{0,956} & \textbf{0,774} & \textbf{0,718} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Dice po kvaliteti slike (FIVES) i po izvoru; u zagradi broj slika}
+\label{tab:groups}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Kvaliteta} & \multicolumn{2}{c}{Izvor} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Eksperiment & dobra (87) & loša (31) & FIVES (118) & CHASE (4) \\
+\midrule
+E1: RGB & 0,915 & 0,798 & 0,884 & 0,788 \\
+E2a: zeleni kanal & 0,921 & 0,810 & 0,892 & 0,795 \\
+E2b: CLAHE & 0,921 & 0,814 & 0,893 & 0,794 \\
+E2c: CLAHE + gamma & 0,921 & 0,816 & 0,893 & 0,795 \\
+E3: ResNet-34 & 0,936 & 0,850 & 0,913 & 0,815 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{E3: predtrenirani koder ResNet-34}
+\textbf{Pitanje.} Poboljšava li koder predtreniran na ImageNetu segmentaciju u odnosu na osnovni U-Net uz isti broj koraka treniranja? Pretpostavili smo da hoće, ponajprije na slikama loše kvalitete, jer predtrenirane značajke ne ovise o našem razmjerno malom skupu.
+
+\textbf{Postupak.} U-Net s koderom ResNet-34~\cite{he2016} iz biblioteke Segmentation Models PyTorch~\cite{iakubovskii2019}, s težinama predtreniranim na ImageNetu; prvi konvolucijski sloj prilagođen je jednom ulaznom kanalu. Ulaz je varijanta E2c, koja je imala najveći validacijski Dice, iako je razlika prema ostalima zanemariva. Stopa učenja je $3\cdot10^{-4}$, kako se predtrenirane težine ne bi prebrzo promijenile, a ostale postavke jednake su onima iz odjeljka~\ref{sec:setup}. E3 se, dakle, od E2c razlikuje po koderu i po stopi učenja.
+
+\textbf{Rezultati.} E3 je najbolji po svim mjerama (tablica~\ref{tab:results}): Dice raste s 0,890 na 0,910, i to ponajprije zbog odziva (s 0,877 na 0,903), a odziv na tankim žilama s 0,671 na 0,718. Pretpostavka se potvrdila: na slikama loše kvalitete dobitak je 3,4 postotna boda (s 0,816 na 0,850), a na dobrima 1,5 (tablica~\ref{tab:groups}). Slike niskog kontrasta i dalje su najteže (0,719), a glaukom je jedina kategorija ispod 0,90 (0,889). Model ima 24,4 milijuna parametara, ali se trenira dvostruko brže od osnovnog (oko 1,3~h), jer koder već u prvom sloju prepolovi rezoluciju. Jedna validacijska slika ima Dice ispod 0,15 i u E1 i u E3, što upućuje na problem u samoj slici ili anotaciji i što ćemo ispitati u analizi pogrešaka.
+
+\subsection{Ograničenja i daljnji rad}
+Validacijski Dice rastao je do zadnje epohe i u E1 (0,860, 0,880 i 0,886 u 12., 16. i 20. epohi) i u E3 (0,903, 0,907 i 0,911), pa modeli vjerojatno nisu dosegnuli najbolji mogući rezultat. Broj koraka ograničili smo zbog trajanja treniranja, ali je isti za sve eksperimente. Svaki je model treniran s jednim sjemenom, pa male razlike među varijantama E2 ne tumačimo. E3 se od E2c razlikuje i po stopi učenja, pa dio razlike možda nije posljedica samog kodera. Za konačni izvještaj planiramo dulje treniranje, više sjemena uz statistički test po slikama, analizu pogrešaka na slikama s najmanjim Diceom te vrednovanje na testnom skupu.
+
+\section{Zaključak}
+Skup od 826 iskoristivih slika iz dva izvora dovoljan je za treniranje i usporedbu U-Net modela. Analiza je pokazala da je glavni izazov kvaliteta podataka, a ne njihova količina: neuravnoteženost klasa, tanke žile, djelomične anotacije na lošim slikama, povezanost bolesti i kvalitete te višestruke snimke istog oka koje uzrokuju curenje u službenoj podjeli FIVES-a. Te smo probleme uzeli u obzir u podjeli podataka i planu evaluacije.
+
+Prvi eksperimenti potvrđuju zaključke analize. Osnovni U-Net postiže Dice 0,881 na validacijskom skupu, a rezultat ovisi o kvaliteti slike mnogo više nego o bolesti. Ulaz sa zelenim kanalom bolji je od RGB-a, dok CLAHE i gamma korekcija ne donose mjerljivo poboljšanje ukupnog Dicea, nego blago povećavaju odziv na tankim žilama uz manju preciznost. Najveće poboljšanje donosi predtrenirani koder ResNet-34 (Dice 0,910), osobito na slikama loše kvalitete.
+
+\bibliographystyle{IEEEtran}
+\bibliography{literatura}
+
+\end{document}

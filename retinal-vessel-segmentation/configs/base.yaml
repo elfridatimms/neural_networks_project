@@ -1,0 +1,62 @@
+# Zajedničke postavke svih eksperimenata.
+# Pojedini eksperiment (configs/e*.yaml) navodi samo ono što mijenja.
+
+name: base
+seed: 42
+device: auto               # auto | cuda | mps | cpu
+output_dir: null           # null = results/runs
+
+data:
+  root: null                 # null = ../data (DATA_DIR iz src/config.py)
+  split_csv: null            # null = splits/split.csv
+  target_fov_diameter: 2033  # promjer FOV-a FIVES-a; CHASE_DB1 se skalira na ovu vrijednost
+  rescale_tolerance: 0.05    # slike čiji FOV odstupa manje od 5 % ne skaliraju se
+  preprocessing: rgb         # rgb | green | clahe | clahe_gamma
+  clahe_clip_limit: 0.01     # kao u data_analysis.preprocess_variants (normalizirano, 0-1)
+  clahe_kernel_size: 64      # veličina CLAHE prozora u pikselima
+  gamma: 1.2
+  patch_size: 768
+  crops_per_image: 2         # broj nasumičnih izrezaka po slici u jednoj epohi
+  num_workers: 4
+
+augmentation:
+  hflip: true
+  vflip: true
+  rot90: true
+  brightness: 0.1            # najveća promjena svjetline (udio raspona), 0 = isključeno
+  contrast: 0.1              # najveća promjena kontrasta, 0 = isključeno
+
+model:
+  arch: unet                 # unet | smp_unet
+  base_channels: 32          # samo za arch: unet
+  depth: 4                   # samo za arch: unet
+  dropout: 0.0               # samo za arch: unet
+  encoder: resnet34          # samo za arch: smp_unet
+  encoder_weights: imagenet  # samo za arch: smp_unet; null = bez predtreniranja
+
+loss:
+  bce_weight: 0.5
+  dice_weight: 0.5
+
+train:
+  epochs: 20                 # 20 epoha x 289 koraka = oko 5800 koraka (isti budžet za sve eksperimente)
+  batch_size: 4
+  optimizer: adamw           # adamw | adam | sgd
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler: cosine          # cosine | none
+  amp: true                  # mješovita preciznost (samo na GPU-u)
+  val_every: 4               # validacija na cijelim slikama svakih N epoha
+  val_max_images: 40         # poduzorak za praćenje tijekom treniranja; null = cijeli skup
+                             # (evaluate.py uvijek koristi cijeli validacijski skup)
+
+inference:
+  stride: 512                # korak kliznog prozora (preklapanje = patch_size - stride)
+  batch_size: 4
+  threshold: 0.5
+
+evaluation:
+  thin_width_permille: 4.0   # tanka žila: širina < 4 ‰ promjera FOV-a
+  thin_region_dilation: 3    # širina pojasa oko tankih žila u kojem se računa Dice [px]
+  group_columns: [dataset, disease, kvaliteta, q_illumination, q_blur, q_contrast]
+  n_qualitative: 6

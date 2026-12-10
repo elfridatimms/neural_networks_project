@@ -1,0 +1,4 @@
+# E2c: osnovni U-Net, zeleni kanal + CLAHE + gamma korekcija
+name: e2_clahe_gamma
+data:
+  preprocessing: clahe_gamma

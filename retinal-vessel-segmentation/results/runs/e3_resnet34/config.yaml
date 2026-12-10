@@ -1,0 +1,57 @@
+name: e3_resnet34
+seed: 42
+device: auto
+output_dir: /Users/erna/neuronske/projekt/retinal-vessel-segmentation/results/runs
+data:
+  root: /Users/erna/neuronske/projekt/data
+  split_csv: /Users/erna/neuronske/projekt/retinal-vessel-segmentation/splits/split.csv
+  target_fov_diameter: 2033
+  rescale_tolerance: 0.05
+  preprocessing: clahe_gamma
+  clahe_clip_limit: 0.01
+  clahe_kernel_size: 64
+  gamma: 1.2
+  patch_size: 768
+  crops_per_image: 2
+  num_workers: 4
+augmentation:
+  hflip: true
+  vflip: true
+  rot90: true
+  brightness: 0.1
+  contrast: 0.1
+model:
+  arch: smp_unet
+  base_channels: 32
+  depth: 4
+  dropout: 0.0
+  encoder: resnet34
+  encoder_weights: imagenet
+loss:
+  bce_weight: 0.5
+  dice_weight: 0.5
+train:
+  epochs: 20
+  batch_size: 4
+  optimizer: adamw
+  lr: 0.0003
+  weight_decay: 0.0001
+  scheduler: cosine
+  amp: true
+  val_every: 4
+  val_max_images: 40
+inference:
+  stride: 512
+  batch_size: 4
+  threshold: 0.5
+evaluation:
+  thin_width_permille: 4.0
+  thin_region_dilation: 3
+  group_columns:
+  - dataset
+  - disease
+  - kvaliteta
+  - q_illumination
+  - q_blur
+  - q_contrast
+  n_qualitative: 6

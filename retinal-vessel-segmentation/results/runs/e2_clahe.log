@@ -1,0 +1,160 @@
+e2_clahe: 7.76 M parametara, uređaj mps, 579 slika za treniranje, 40 za validaciju
+epoch=1  train_loss=0.43967  lr=0.0009938441702975688  time_s=428.5
+epoch=2  train_loss=0.20875  lr=0.0009755282581475792  time_s=426.9
+epoch=3  train_loss=0.16533  lr=0.0009455032620941867  time_s=427.1
+epoch=4  train_loss=0.15213  lr=0.0009045084971874758  val_dice=0.84746  val_precision=0.82365  val_recall=0.88091  val_specificity=0.98066  time_s=486.0
+epoch=5  train_loss=0.14005  lr=0.0008535533905932762  time_s=431.8
+epoch=6  train_loss=0.13329  lr=0.0007938926261462398  time_s=431.7
+epoch=7  train_loss=0.13179  lr=0.0007269952498697758  time_s=431.6
+epoch=8  train_loss=0.12669  lr=0.000654508497187477  val_dice=0.83659  val_precision=0.93168  val_recall=0.7717  val_specificity=0.99386  time_s=491.1
+epoch=9  train_loss=0.12188  lr=0.0005782172325201195  time_s=431.6
+epoch=10  train_loss=0.12191  lr=0.0005000000000000029  time_s=431.7
+epoch=11  train_loss=0.11857  lr=0.00042178276747988747  time_s=431.3
+epoch=12  train_loss=0.11879  lr=0.0003454915028125286  val_dice=0.87229  val_precision=0.90897  val_recall=0.84548  val_specificity=0.99122  time_s=491.1
+epoch=13  train_loss=0.11459  lr=0.0002730047501302281  time_s=431.8
+epoch=14  train_loss=0.11205  lr=0.00020610737385376454  time_s=431.5
+epoch=15  train_loss=0.10697  lr=0.00014644660940672718  time_s=431.6
+epoch=16  train_loss=0.11018  lr=9.549150281252688e-05  val_dice=0.88783  val_precision=0.91164  val_recall=0.87072  val_specificity=0.99141  time_s=491.3
+epoch=17  train_loss=0.10897  lr=5.4496737905816455e-05  time_s=431.5
+epoch=18  train_loss=0.10713  lr=2.4471741852423394e-05  time_s=431.7
+epoch=19  train_loss=0.10642  lr=6.155829702431216e-06  time_s=431.7
+epoch=20  train_loss=0.10789  lr=0.0  val_dice=0.88997  val_precision=0.91196  val_recall=0.87386  val_specificity=0.99144  time_s=491.3
+Najbolji validacijski Dice: 0.8900 (/Users/erna/neuronske/projekt/retinal-vessel-segmentation/results/runs/e2_clahe/best.pt)
+1/122  dice=0.8352
+2/122  dice=0.8883
+3/122  dice=0.9383
+4/122  dice=0.8054
+5/122  dice=0.9360
+6/122  dice=0.8804
+7/122  dice=0.9362
+8/122  dice=0.8151
+9/122  dice=0.9531
+10/122  dice=0.9264
+11/122  dice=0.9407
+12/122  dice=0.8590
+13/122  dice=0.9214
+14/122  dice=0.8972
+15/122  dice=0.9138
+16/122  dice=0.9357
+17/122  dice=0.8622
+18/122  dice=0.9256
+19/122  dice=0.9528
+20/122  dice=0.6916
+21/122  dice=0.9327
+22/122  dice=0.9402
+23/122  dice=0.8626
+24/122  dice=0.8662
+25/122  dice=0.9229
+26/122  dice=0.9273
+27/122  dice=0.8268
+28/122  dice=0.7398
+29/122  dice=0.9561
+30/122  dice=0.9298
+31/122  dice=0.9420
+32/122  dice=0.9422
+33/122  dice=0.8603
+34/122  dice=0.8902
+35/122  dice=0.9119
+36/122  dice=0.8518
+37/122  dice=0.9509
+38/122  dice=0.9190
+39/122  dice=0.9215
+40/122  dice=0.7738
+41/122  dice=0.9444
+42/122  dice=0.8758
+43/122  dice=0.9268
+44/122  dice=0.9199
+45/122  dice=0.9023
+46/122  dice=0.9090
+47/122  dice=0.9458
+48/122  dice=0.8930
+49/122  dice=0.9347
+50/122  dice=0.9136
+51/122  dice=0.8867
+52/122  dice=0.7755
+53/122  dice=0.8116
+54/122  dice=0.8454
+55/122  dice=0.9265
+56/122  dice=0.8615
+57/122  dice=0.8965
+58/122  dice=0.9365
+59/122  dice=0.8782
+60/122  dice=0.9140
+61/122  dice=0.9438
+62/122  dice=0.9428
+63/122  dice=0.8840
+64/122  dice=0.9325
+65/122  dice=0.9477
+66/122  dice=0.9392
+67/122  dice=0.9514
+68/122  dice=0.9468
+69/122  dice=0.9297
+70/122  dice=0.9446
+71/122  dice=0.9461
+72/122  dice=0.8788
+73/122  dice=0.9469
+74/122  dice=0.9312
+75/122  dice=0.9471
+76/122  dice=0.9436
+77/122  dice=0.9394
+78/122  dice=0.9274
+79/122  dice=0.9468
+80/122  dice=0.9501
+81/122  dice=0.9489
+82/122  dice=0.9068
+83/122  dice=0.9389
+84/122  dice=0.9292
+85/122  dice=0.9343
+86/122  dice=0.8625
+87/122  dice=0.9150
+88/122  dice=0.9028
+89/122  dice=0.9447
+90/122  dice=0.8896
+91/122  dice=0.9326
+92/122  dice=0.0936
+93/122  dice=0.8992
+94/122  dice=0.6759
+95/122  dice=0.7245
+96/122  dice=0.8886
+97/122  dice=0.8853
+98/122  dice=0.9412
+99/122  dice=0.9154
+100/122  dice=0.8789
+101/122  dice=0.8795
+102/122  dice=0.8866
+103/122  dice=0.8958
+104/122  dice=0.9374
+105/122  dice=0.8996
+106/122  dice=0.9060
+107/122  dice=0.9196
+108/122  dice=0.9137
+109/122  dice=0.9518
+110/122  dice=0.9182
+111/122  dice=0.9084
+112/122  dice=0.7489
+113/122  dice=0.9310
+114/122  dice=0.6609
+115/122  dice=0.9188
+116/122  dice=0.9187
+117/122  dice=0.9137
+118/122  dice=0.9486
+119/122  dice=0.8371
+120/122  dice=0.8172
+121/122  dice=0.7676
+122/122  dice=0.7523
+         group     value   n   dice  precision  recall  specificity  pr_auc  thin_dice  thin_recall
+        ukupno       sve 122 0.8897     0.9143  0.8746       0.9919  0.9440     0.7337       0.6655
+       dataset CHASE_DB1   4 0.7936     0.7458  0.8535       0.9678  0.8180     0.6325       0.6633
+       dataset     FIVES 118 0.8929     0.9201  0.8753       0.9927  0.9483     0.7372       0.6656
+       disease       AMD  29 0.9028     0.9215  0.8875       0.9930  0.9595     0.7446       0.6667
+       disease        DR  30 0.8848     0.9023  0.8714       0.9923  0.9386     0.7340       0.6722
+       disease   glaukom  29 0.8642     0.9301  0.8279       0.9948  0.9223     0.6740       0.5821
+       disease  normalno  34 0.9044     0.9054  0.9061       0.9882  0.9540     0.7751       0.7297
+     kvaliteta     dobra  87 0.9210     0.9310  0.9126       0.9922  0.9722     0.7851       0.7271
+     kvaliteta      losa  31 0.8141     0.8894  0.7704       0.9942  0.8812     0.6025       0.4928
+q_illumination       0.0  27 0.8137     0.8948  0.7676       0.9943  0.8815     0.6005       0.4927
+q_illumination       1.0  91 0.9164     0.9276  0.9072       0.9923  0.9681     0.7777       0.7169
+        q_blur       0.0  18 0.7521     0.8643  0.6924       0.9950  0.8246     0.5268       0.4062
+        q_blur       1.0 100 0.9183     0.9301  0.9082       0.9923  0.9705     0.7750       0.7123
+    q_contrast       0.0   7 0.6797     0.8582  0.6117       0.9962  0.7387     0.4371       0.3300
+    q_contrast       1.0 111 0.9064     0.9240  0.8919       0.9925  0.9615     0.7561       0.6867

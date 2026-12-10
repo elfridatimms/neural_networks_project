@@ -9,3 +9,7 @@ openpyxl
 pyarrow
 huggingface_hub
 jupyter
+torch>=2.2
+opencv-python
+pyyaml
+segmentation-models-pytorch>=0.3.3

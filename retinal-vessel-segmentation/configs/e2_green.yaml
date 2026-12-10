@@ -1,0 +1,4 @@
+# E2a: osnovni U-Net na zelenom kanalu
+name: e2_green
+data:
+  preprocessing: green

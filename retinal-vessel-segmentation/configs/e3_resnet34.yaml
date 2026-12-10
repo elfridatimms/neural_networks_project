@@ -1,0 +1,11 @@
+# E3: U-Net s koderom ResNet-34 predtreniranim na ImageNetu.
+# Predobrada: najbolja varijanta iz E2 po validacijskom Diceu (E2c, CLAHE + gamma).
+name: e3_resnet34
+data:
+  preprocessing: clahe_gamma
+model:
+  arch: smp_unet
+  encoder: resnet34
+  encoder_weights: imagenet
+train:
+  lr: 0.0003

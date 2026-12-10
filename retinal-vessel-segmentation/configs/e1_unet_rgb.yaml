@@ -1,0 +1,4 @@
+# E1: osnovni U-Net na izvornim RGB slikama
+name: e1_unet_rgb
+data:
+  preprocessing: rgb
