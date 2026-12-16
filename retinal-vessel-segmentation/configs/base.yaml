@@ -4,7 +4,7 @@
 name: base
 seed: 42
 device: auto               # auto | cuda | mps | cpu
-output_dir: null           # null = results/runs
+output_dir: null           # null = results/final; treniranje piše u <output_dir>/<name>/seed<seed>/
 
 data:
   root: null                 # null = ../data (DATA_DIR iz src/config.py)
@@ -39,7 +39,7 @@ loss:
   dice_weight: 0.5
 
 train:
-  epochs: 20                 # 20 epoha x 289 koraka = oko 5800 koraka (isti budžet za sve eksperimente)
+  epochs: 20                 # 289 koraka po epohi; isti budžet za sve eksperimente (finalni: --set train.epochs=N)
   batch_size: 4
   optimizer: adamw           # adamw | adam | sgd
   lr: 0.001

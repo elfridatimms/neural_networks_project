@@ -1,0 +1,11 @@
+# Ablacija E3: isti U-Net s koderom ResNet-34, ali bez predtreniranja (nasumične početne težine).
+# Razlika prema e3_resnet34 pokazuje koliko dobitka dolazi od ImageNet težina, a koliko od arhitekture.
+name: e3_resnet34_scratch
+data:
+  preprocessing: clahe_gamma
+model:
+  arch: smp_unet
+  encoder: resnet34
+  encoder_weights: null
+train:
+  lr: 0.0003

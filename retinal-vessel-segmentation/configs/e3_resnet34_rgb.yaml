@@ -1,0 +1,11 @@
+# Ablacija E3: predtrenirani ResNet-34 na izvornim RGB slikama (bez predobrade).
+# Razlika prema e3_resnet34 pokazuje treba li predobrada i najboljem modelu.
+name: e3_resnet34_rgb
+data:
+  preprocessing: rgb
+model:
+  arch: smp_unet
+  encoder: resnet34
+  encoder_weights: imagenet
+train:
+  lr: 0.0003

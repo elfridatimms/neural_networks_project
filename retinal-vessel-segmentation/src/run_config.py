@@ -42,8 +42,13 @@ def load_config(path: str | None, overrides: list[str] | None = None) -> dict:
         _set(cfg, key.strip(), value.strip())
     cfg["data"]["root"] = str(cfg["data"]["root"] or DATA_DIR)
     cfg["data"]["split_csv"] = str(cfg["data"]["split_csv"] or SPLITS_DIR / "split.csv")
-    cfg["output_dir"] = str(cfg["output_dir"] or PROJECT_DIR / "results" / "runs")
+    cfg["output_dir"] = str(cfg["output_dir"] or PROJECT_DIR / "results" / "final")
     return cfg
+
+
+def run_dir(cfg: dict) -> Path:
+    """Mapa jednog treniranja: <output_dir>/<name>/seed<seed>."""
+    return Path(cfg["output_dir"]) / cfg["name"] / f"seed{cfg['seed']}"
 
 
 def save_config(cfg: dict, path: Path) -> None:

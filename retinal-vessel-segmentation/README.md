@@ -31,7 +31,9 @@ projekt/
     │   ├── metrics.py            # Dice, preciznost, odziv, specifičnost, PR-AUC, tanke žile
     │   ├── train.py              # treniranje jednog eksperimenta
     │   ├── evaluate.py           # vrednovanje i kvalitativni primjeri
-    │   └── compare.py            # usporedna tablica eksperimenata
+    │   ├── compare.py            # usporedna tablica: prosjek i raspršenje po sjemenima
+    │   ├── stats.py              # upareni Wilcoxonov test po slikama
+    │   └── figures.py            # krivulje učenja
     ├── tests/
     │   └── make_synthetic.py     # mali sintetički skup za provjeru da sve radi
     ├── notebooks/
@@ -40,7 +42,8 @@ projekt/
     └── results/
         ├── figures/              # grafovi korišteni u izvještaju
         ├── metrics/              # image_stats.csv, summary_stats.csv, near_duplicates.csv
-        └── runs/<eksperiment>/   # postavke, krivulja učenja, modeli, metrike, primjeri
+        ├── runs/<eksperiment>/   # rezultati 3. termina (jedno sjeme, 20 epoha)
+        └── final/<eksperiment>/seed<k>/   # finalni eksperimenti: postavke, krivulje, metrike, primjeri
 ```
 
 ## Pokretanje
@@ -62,54 +65,78 @@ projekt/
 
 Podjela je deterministička (seed 42), pa svi članovi tima dobivaju istu `split.csv`.
 
-## Eksperimenti (3. termin)
+## Eksperimenti
 
 Sve naredbe pokreću se iz mape `retinal-vessel-segmentation/`, nakon `prepare_data.py`.
 
-| Eksperiment | Konfiguracija | Što se ispituje |
-|---|---|---|
-| E1 | `configs/e1_unet_rgb.yaml` | osnovni U-Net na izvornim RGB slikama |
-| E2 | `configs/e2_green.yaml`, `e2_clahe.yaml`, `e2_clahe_gamma.yaml` | predobrada: zeleni kanal, CLAHE, CLAHE + gamma |
-| E3 | `configs/e3_resnet34.yaml` | koder ResNet-34 predtreniran na ImageNetu, na najboljoj predobradi iz E2 |
+| Konfiguracija | Model | Ulaz | Što se ispituje |
+|---|---|---|---|
+| `e1_unet_rgb` | osnovni U-Net | RGB | polazna točka (E1) |
+| `e2_green`, `e2_clahe`, `e2_clahe_gamma` | osnovni U-Net | zeleni kanal, + CLAHE, + gamma | predobrada (E2) |
+| `e3_resnet34` | U-Net s koderom ResNet-34 (ImageNet) | CLAHE + gamma | predtrenirani koder (E3) |
+| `e3_resnet34_scratch` | isti, bez predtreniranja | CLAHE + gamma | koliko dobitka dolazi od ImageNet težina |
+| `e3_resnet34_rgb` | U-Net s koderom ResNet-34 (ImageNet) | RGB | treba li predobrada najboljem modelu |
 
 ```bash
-# svih pet eksperimenata (treniranje, vrednovanje, usporedna tablica)
-bash run_experiments.sh
+# svi eksperimenti, 3 sjemena: treniranje, vrednovanje na validacijskom skupu, usporedna tablica
+SEEDS="1 2 3" EPOCHS=40 bash run_experiments.sh
 
-# samo neki
-bash run_experiments.sh e3_resnet34
+# samo neki eksperimenti ili sjemena
+SEEDS="1" EPOCHS=40 bash run_experiments.sh e1_unet_rgb e3_resnet34
 
-# pojedinačno treniranje (model s najboljim validacijskim Diceom: results/runs/<eksperiment>/best.pt)
-python src/train.py --config configs/e3_resnet34.yaml
+# pojedinačno
+python src/train.py --config configs/e3_resnet34.yaml --set seed=1 train.epochs=40
+python src/evaluate.py --run results/final/e3_resnet34/seed1 --split val
 
-# vrednovanje na cijelim slikama; --split test tek za konačne rezultate
-python src/evaluate.py --run results/runs/e3_resnet34 --split val
-
-# usporedna tablica svih eksperimenata (i LaTeX), ukupno ili po grupi
+# tablica (prosjek ± standardna devijacija po sjemenima), ukupno ili po grupi
 python src/compare.py --split val
-python src/compare.py --split val --group disease
+python src/compare.py --split val --group kvaliteta
+
+# upareni Wilcoxonov test po slikama
+python src/stats.py --split val --reference e1_unet_rgb
+
+# krivulje učenja
+python src/figures.py
+
+# testni skup: samo jednom, nakon što su sve odluke donesene na validacijskom
+SPLIT=test bash run_experiments.sh
+python src/compare.py --split test
 ```
 
-Svi hiperparametri su u `configs/base.yaml` i mogu se promijeniti bez izmjene koda:
+Skripta se smije pokrenuti više puta: dovršena treniranja preskače, a prekinuta nastavlja od zadnje
+dovršene epohe (`last.pt`). Svi hiperparametri su u `configs/base.yaml` i mogu se promijeniti bez
+izmjene koda:
 
 ```bash
 python src/train.py --config configs/e1_unet_rgb.yaml --set train.lr=0.0003 train.batch_size=2
 ```
 
-U `results/runs/<eksperiment>/` spremaju se `config.yaml` (točne postavke pokretanja),
-`history.csv` (gubitak i validacijske metrike po epohama), `best.pt`, `last.pt`,
-`metrics_<split>.csv` (po slici), `summary_<split>.csv` (ukupno te po izvoru, bolesti i
-kvaliteti slike) i `qualitative_<split>/` (bijelo = pogodak, crveno = lažno pozitivno,
-plavo = lažno negativno).
+U `results/final/<eksperiment>/seed<sjeme>/` spremaju se `config.yaml` (točne postavke pokretanja),
+`history.csv` (gubitak na skupu za treniranje, validacijski gubitak i metrike po epohama), `best.pt`
+(najbolji validacijski Dice), `last.pt` (za nastavak), `metrics_<split>.csv` (po slici),
+`summary_<split>.csv` (ukupno te po izvoru, bolesti i kvaliteti slike) i `qualitative_<split>/`:
+paneli ulaz mreže | referentna maska | predviđanje | pogreške (bijelo = pogodak, crveno = lažno
+pozitivno, plavo = lažno negativno) za najbolje i najlošije slike. Panel određene slike:
+`python src/evaluate.py --run <mapa> --ids FIVES_test_123_G`.
 
 Metrike se računaju po slici, samo unutar vidnog polja, na cijelim slikama spojenim iz prozora,
-pa se uprosječuju. Sjeme (`seed: 42`) i podjela (`splits/split.csv`) isti su za sve eksperimente.
+pa se uprosječuju. Podjela (`splits/split.csv`) ista je za sve eksperimente.
 
-Brza provjera bez podataka (oko minute na CPU-u):
+Rezultati 3. termina (jedno sjeme, 20 epoha) ostaju u `results/runs/`; tablica:
+`python src/compare.py --runs results/runs --split val`.
+
+### Treniranje na Kaggleu
+
+Bilježnica `notebooks/kaggle_treniranje.ipynb` klonira ovaj repozitorij, pronalazi podatke i pokreće
+`run_experiments.sh` na GPU-u. Upute su u prvoj ćeliji bilježnice.
+
+### Brza provjera bez podataka
+
+Oko dvije minute na CPU-u; validacijski Dice na kraju treba biti oko 0,8.
 
 ```bash
 python tests/make_synthetic.py --out /tmp/data_synth --size 512
 python src/train.py --config configs/e1_unet_rgb.yaml --set data.root=/tmp/data_synth \
     data.split_csv=/tmp/data_synth/split.csv data.patch_size=128 data.target_fov_diameter=505 \
-    model.base_channels=8 train.epochs=4 inference.stride=96 output_dir=/tmp/runs_synth
+    model.base_channels=8 train.epochs=30 inference.stride=96 output_dir=/tmp/runs_synth
 ```

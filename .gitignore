@@ -9,7 +9,7 @@ __pycache__/
 retinal-vessel-segmentation/results/metrics/image_stats_cache.pkl
 
 # istrenirani modeli (veliki; rezultati u csv-u ostaju u repozitoriju)
-retinal-vessel-segmentation/results/runs/**/*.pt
+retinal-vessel-segmentation/results/**/*.pt
 
 # LaTeX međudatoteke
 izvjestaj/*.aux
